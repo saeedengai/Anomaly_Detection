@@ -1,20 +1,41 @@
-# Anomaly Detection over industrial multi-channel sensors (RanSynCoder)
+# Anomaly Detection in Sensor Data
 
-Detect anomalous behaviour across **multi-channel sensor streams** in near-real-time—**minimizing false alarms** while catching true faults. The pipeline is built end-to-end: streaming ingestion → reproducible EDA → robust preprocessing → a synchronized-sinusoid autoencoder (**RanSynCoder**, TensorFlow) → **threshold calibration on a nominal holdout** → evaluation (**PR-AUC / F1**) → export + inference hooks.
+An experiment that looks for faults in many sensor and control signals at once, using a neural network that learns what normal behaviour looks like.
 
-The primary goal of this project is to develop an anomaly detection system and predictive model for multivariate time series data, focusing on identifying instability in signals, classifying the type of instability, detecting the root cause (i.e., the first signal to show instability), and analyzing the pattern of instability propagating from one channel to another. The system will utilize advanced algorithms to analyze the data, detect anomalies, and suggest possible root causes, with a focus on employing explainable AI and predictive modelling. The scope includes downloading and studying the dataset, researching existing models, developing new algorithms, and implementing an end-to-end pipeline for signal prediction, anomaly detection, classification, and reporting.
+## The result
 
-> **Data Notice:** The real CATS data is **not public** and is **not included** in this repository.
+**The model does not work well enough to use yet.** It finds about a quarter of the anomalous time points, and most of its alerts are false.
 
----
+| Measure | Score | Meaning |
+| --- | --- | --- |
+| Precision | 0.14 | About 1 in 7 flagged points is a real anomaly |
+| Recall | 0.26 | About 1 in 4 anomalous points is found |
+| F1 | 0.18 | Precision and recall combined |
 
-## TL;DR
+The scores are for single time points and are saved in [`reports/metrics.json`](reports/metrics.json). They may be slightly optimistic, because the alert threshold was chosen on test rows that are also part of the final score.
 
-- **Problem:** Highly imbalanced sensor data with **drift across runs** → static thresholds trigger noisy alerts.  
-- **Approach:** Train an autoencoder (**RanSynCoder**) to model normal patterns; calibrate detection thresholds using a **nominal holdout** (not fixed contamination).  
-- **Result:** Fewer spurious alerts and a better **precision/recall balance** under class imbalance.  
-- **Outputs:** Metrics (**PR-AUC, F1**), confusion-matrix figures, saved models, and reproducible notebooks/scripts.
+## Why it struggles
 
----
+The model predicts an upper and a lower limit for each signal and flags values outside them. On normal data, about 90% of values should fall inside those limits. Only 75% did. The model had not learned normal behaviour closely enough, so ordinary readings look like faults.
 
+## How it was done
 
+1. Trained on a period that contains only normal behaviour.
+2. Read the data in blocks, so that it fits in memory.
+3. Checked the limits on the last part of that normal period.
+4. Chose the alert threshold that gave the best F1 on a labelled sample.
+5. Scored the remaining data against the known anomalies.
+
+## What to try next
+
+- Train for more than two passes over each block, until about 90% of normal values fall inside the limits.
+- Compare with a simple method, such as Isolation Forest, to see whether the neural network is worth its cost.
+- Score whole anomaly events as well as single time points.
+- Keep the rows used to choose the threshold out of the final score.
+
+## Method and data
+
+- **Method:** RANSynCoders, [published by eBay](https://github.com/eBay/RANSynCoders).
+- **Data:** the sensor data is not included in this repository, so the notebook cannot be run from these files alone.
+
+Built by [Saeed Hosseinzadeh](https://github.com/saeedengai)
